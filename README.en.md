@@ -379,6 +379,10 @@ On GitHub the calculation test runs before every image build (`.github/workflows
 
 ---
 
+## Changes
+
+What changed from version to version is listed in the [CHANGELOG](CHANGELOG.md) (German).
+
 ## License and credits
 
 **License:** [MIT](LICENSE) – use, modify and share freely as long as the license notice is kept. No warranty: this is a hobby project, no liability for errors in amounts.

@@ -377,6 +377,10 @@ Auf GitHub läuft der Rechentest vor jedem Image-Bau (`.github/workflows/images.
 
 ---
 
+## Änderungen
+
+Was sich von Version zu Version geändert hat, steht im [CHANGELOG](CHANGELOG.md).
+
 ## Lizenz und Danksagung
 
 **Lizenz:** [MIT](LICENSE) – Nutzen, Verändern und Weitergeben ist erlaubt, solange der Lizenzhinweis erhalten bleibt. Ohne Gewähr: Die Kaffeekasse ist ein Hobbyprojekt, für Fehler bei Beträgen wird nicht gehaftet.

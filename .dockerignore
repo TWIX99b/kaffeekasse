@@ -12,3 +12,4 @@ __pycache__/
 .git
 docs/
 README.en.md
+CHANGELOG.md
