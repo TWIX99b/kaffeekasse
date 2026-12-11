@@ -189,11 +189,11 @@ All lists work the same way: **search**, **sort** and **+ new** at the top, **fi
 **Sales** – all purchases in the period. **Cancel** single items or whole purchases: the money goes back to the account, the goods back into the shop's fridge. Count and total are computed by the server over all purchases in the period; the newest 2000 are listed.
 
 **Assortment** – the catalogue with stock per shop, split into **❄ fridge** (sold from here) and **▦ storeroom**.
-- **Flow:** new goods → **goods receipt** (usually into the storeroom, with purchase price per unit) → **refill** (storeroom → fridge) → sales and cancellations use the fridge. Need room in the fridge? ☰ → **Ins Lager zurücklegen** (fridge → storeroom).
+- **Flow:** new goods → **goods receipt** (usually into the storeroom, with purchase price per unit) → **refill** (storeroom → fridge) → sales and cancellations use the fridge. Need room in the fridge? ☰ → **Ins Lager zurücklegen** (fridge → storeroom). Broken goods (e.g. burst cans): ☰ → **Kaputt / Bruch ausbuchen** – with a reason, recorded as breakage separately from stocktake shrinkage in the stock log, figures and monthly closing.
 - **Stocktake** separately for fridge and storeroom; differences are booked as shrinkage or surplus.
 - **Order suggestion:** projects consumption of the last 28 days onto the next 7/14/21/28 days, adds the refill threshold as a buffer and subtracts fridge and storeroom. Per shop and in total, with estimated cost; print or CSV.
 - **Custom order per shop** (drag or ↑/↓), matching how products sit in the fridge.
-- Goods receipts, refills, returns to the storeroom and stocktakes are recorded in the **stock ledger** (☰ → Lagerbewegungen); sales and cancellations are listed under **sales**.
+- Goods receipts, refills, returns to the storeroom, breakage and stocktakes are recorded in the **stock ledger** (☰ → Lagerbewegungen); sales and cancellations are listed under **sales**.
 - Products are shown as a drawn can or bar; an uploaded photo replaces the drawing (PNG/WebP keep their transparency).
 
 **Members** – all accounts with last name, first name, staff number, internal phone extension and balance. Main action **top up**; the ☰ menu offers deduct, account history, edit account (including PIN/password reset), change role, assigned shops, deactivate, delete.

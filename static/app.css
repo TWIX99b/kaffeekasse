@@ -1190,3 +1190,22 @@ details summary{list-style-position:inside}
 [data-stil="dashboard"] .massen-tabelle th{background:var(--bg)}
 [data-stil="hangar"] .toast{background:rgba(30,34,38,.97);color:var(--text)}
 [data-stil="dashboard"] .toast{background:color-mix(in srgb, var(--bg) 96%, transparent)}
+
+
+/* =========================================================
+   Handys mit Gestenleiste / Navigationstasten (Android „Edge-to-Edge“, iPhone):
+   Inhalte und Knöpfe nicht unter die Systemleisten legen.
+   ========================================================= */
+:root{--rand-oben:env(safe-area-inset-top,0px);--rand-unten:env(safe-area-inset-bottom,0px);
+  --rand-links:env(safe-area-inset-left,0px);--rand-rechts:env(safe-area-inset-right,0px)}
+body{min-height:100dvh;padding-bottom:var(--rand-unten);padding-left:var(--rand-links);padding-right:var(--rand-rechts)}
+#boot{min-height:100dvh}
+#view-login,#view-setup{min-height:calc(100dvh - 64px)}
+#view-shop.active ~ .fusszeile{padding-bottom:calc(96px + var(--rand-unten))}
+.topbar{padding-top:calc(12px + var(--rand-oben))}
+.cart-fab{bottom:calc(20px + var(--rand-unten));right:calc(20px + var(--rand-rechts))}
+.drawer{padding-top:var(--rand-oben);padding-right:var(--rand-rechts);height:100dvh;bottom:auto}
+.drawer-foot{padding-bottom:calc(16px + var(--rand-unten))}
+#toasts{bottom:calc(26px + var(--rand-unten))}
+.modal-scrim{padding:max(20px, var(--rand-oben)) max(20px, var(--rand-rechts)) max(20px, var(--rand-unten)) max(20px, var(--rand-links))}
+.modal{max-height:calc(100dvh - 40px - var(--rand-oben) - var(--rand-unten))}

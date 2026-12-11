@@ -1154,6 +1154,8 @@ def kennzahlen(shop_ids, von, bis):
                         f"AND art='Inventur' AND menge < 0", a).fetchone()
     mehr = c.execute(f"SELECT COALESCE(SUM(menge),0) n, COALESCE(SUM(menge*COALESCE(ek,0)),0) w {lq} "
                      f"AND art='Inventur' AND menge > 0", a).fetchone()
+    bruch = c.execute(f"SELECT COALESCE(-SUM(menge),0) n, COALESCE(-SUM(menge*COALESCE(ek,0)),0) w {lq} "
+                      f"AND art='Bruch'", a).fetchone()
     eingang = c.execute(f"SELECT COALESCE(SUM(menge),0) n, COALESCE(SUM(menge*COALESCE(ek,0)),0) w {lq} "
                         f"AND art='Eingang'", a).fetchone()
     lager = c.execute(f"SELECT COALESCE(SUM(MAX(b.menge,0)+MAX(b.lager,0)),0) n, "
@@ -1166,6 +1168,7 @@ def kennzahlen(shop_ids, von, bis):
             "wareneinsatz": r["einsatz"] / 100, "rohertrag": r["roh"] / 100, "ohneEk": r["ohne_ek"] / 100,
             "schwund": {"stueck": schwund["n"], "wert": schwund["w"] / 100},
             "mehrbestand": {"stueck": mehr["n"], "wert": mehr["w"] / 100},
+            "bruch": {"stueck": bruch["n"], "wert": bruch["w"] / 100},
             "eingang": {"stueck": eingang["n"], "wert": eingang["w"] / 100},
             "lager": {"stueck": lager["n"], "wert": lager["w"] / 100},
             "top": [[x["name"], x["n"], x["s"] / 100] for x in top],
@@ -1379,12 +1382,14 @@ def api_abschluss(u):
                        f"SUM(CASE WHEN menge<0 THEN -menge ELSE 0 END) minus, "
                        f"SUM(CASE WHEN menge>0 THEN menge*COALESCE(ek,0) ELSE 0 END) wplus, "
                        f"SUM(CASE WHEN menge<0 THEN -menge*COALESCE(ek,0) ELSE 0 END) wminus "
-                       f"{lq} AND art IN ('Eingang','Inventur') GROUP BY shop_id, art", zr):
+                       f"{lq} AND art IN ('Eingang','Inventur','Bruch') GROUP BY shop_id, art", zr):
         z = lager.setdefault(r["shop_id"], {"shop": r["shop_id"], "shopName": namen.get(r["shop_id"], "?"),
                                             "eingang": 0, "eingangWert": 0, "schwund": 0, "schwundWert": 0,
-                                            "mehr": 0, "mehrWert": 0})
+                                            "mehr": 0, "mehrWert": 0, "bruch": 0, "bruchWert": 0})
         if r["art"] == "Eingang":
             z["eingang"] += r["plus"]; z["eingangWert"] += r["wplus"] / 100
+        elif r["art"] == "Bruch":
+            z["bruch"] += r["minus"]; z["bruchWert"] += r["wminus"] / 100
         else:
             z["schwund"] += r["minus"]; z["schwundWert"] += r["wminus"] / 100
             z["mehr"] += r["plus"]; z["mehrWert"] += r["wplus"] / 100
@@ -2200,6 +2205,46 @@ def produkt_zuruecklagern(u, pid):
         log(c, u["name"], "Ins Lager zurückgelegt", f"{shop['name']} · {menge}× {p['name']} aus dem Kühlschrank · "
             f"jetzt Kühlschrank {b['menge'] - menge}, Lager {b['lager'] + menge}")
     return jsonify(bestand=b["menge"] - menge, lager=b["lager"] + menge)
+
+
+BRUCH_GRUENDE = ("Geplatzt", "Beschädigt", "Abgelaufen", "Sonstiges")
+
+
+@app.post("/api/produkte/<int:pid>/bruch")
+@api(TEAM)
+def produkt_bruch(u, pid):
+    """Kaputte Ware ausbuchen (z. B. im Kühlschrank geplatzte Dosen). Steht im Lagerbuch als „Bruch“ –
+    getrennt vom Inventur-Schwund, damit man sieht, was kaputt ging und was einfach fehlt."""
+    d = body()
+    try:
+        menge = int(d.get("menge"))
+    except (TypeError, ValueError):
+        raise Fehler("Bitte eine Menge eingeben.")
+    if menge < 1 or menge > 9999:
+        raise Fehler("Die Menge muss zwischen 1 und 9999 liegen.")
+    ort = d.get("ort") if d.get("ort") in ("kuehlschrank", "lager") else "kuehlschrank"
+    grund = str(d.get("grund") or "").strip()
+    grund = grund if grund in BRUCH_GRUENDE else "Sonstiges"
+    notiz = " ".join(str(d.get("notiz", "")).split())[:120]
+    spalte = "menge" if ort == "kuehlschrank" else "lager"
+    with tx() as c:
+        p = _get_produkt(c, pid)
+        shop = _get_shop(c, d.get("shop"))
+        darf_shop(u, shop["id"])
+        b = c.execute(f"SELECT {spalte} AS n FROM bestand WHERE produkt_id=? AND shop_id=?", (pid, shop["id"])).fetchone()
+        da = max(b["n"], 0) if b else 0
+        if menge > da:
+            raise Fehler(f"{'Im Kühlschrank' if ort == 'kuehlschrank' else 'Im Lager'} sind laut Bestand nur {da} Stück "
+                         f"{p['name']}. Stimmt der Bestand nicht, bitte zuerst eine Inventur machen.", 409)
+        c.execute(f"UPDATE bestand SET {spalte} = {spalte} - ? WHERE produkt_id=? AND shop_id=?", (menge, pid, shop["id"]))
+        text = grund + (f" – {notiz}" if notiz else "")
+        c.execute("INSERT INTO lagerbuch(zeit, shop_id, produkt_id, name, art, menge, ek, von, notiz, ort) "
+                  "VALUES (?,?,?,?,?,?,?,?,?,?)",
+                  (ms(), shop["id"], pid, p["name"], "Bruch", -menge, p["ek"], u["name"], text, ort))
+        wert = menge * (p["ek"] or 0)
+        log(c, u["name"], "Bruch ausgebucht", f"{shop['name']} · {menge}× {p['name']} "
+            f"({'Kühlschrank' if ort == 'kuehlschrank' else 'Lager'}) · {text}" + (f" · Wert {eur_txt(wert)}" if wert else ""))
+    return jsonify(ok=True, rest=da - menge, wert=wert / 100)
 
 
 @app.post("/api/inventur")

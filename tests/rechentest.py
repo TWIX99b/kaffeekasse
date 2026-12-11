@@ -4,7 +4,7 @@ Schnittstelle durch und rechnet danach alle Summen direkt in der Datenbank nach.
 Aufruf (im Projektordner, braucht nur Flask):   python3 tests/rechentest.py .
 Läuft mit einer eigenen, leeren Datenbank in einem Temp-Ordner – die echten Daten werden nicht angefasst.
 Ausgabe: OK / FEHLER / OFFEN (bekannte Kleinigkeit) / HINWEIS (so gewollt). Exit-Code 1 bei Fehlern."""
-import os, sys, tempfile, threading, json, sqlite3
+import os, sys, tempfile, threading, json, sqlite3, time
 
 APP_DIR = sys.argv[1]
 os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="kk-")
@@ -351,6 +351,23 @@ lb = db.execute("SELECT art, menge, ort FROM lagerbuch WHERE shop_id=? ORDER BY 
 ok(tuple(lb) == ("Zurücklagern", 4, "rueckumlagerung"), f"Lagerbuch-Eintrag {tuple(lb)}")
 kz2 = adm.req("GET", f"/api/kennzahlen?von=0&shop={h2}")[1]
 ok(kz2["schwund"]["wert"] == 0, "Zurücklagern zählt nicht als Schwund")
+
+# Bruch: kaputte Ware ausbuchen (Kühlschrank oder Lager), getrennt vom Inventur-Schwund
+vor = db.execute("SELECT menge, lager FROM bestand WHERE produkt_id=? AND shop_id=?", (cola, h2)).fetchone()
+s, j = adm.req("POST", f"/api/produkte/{cola}/bruch", {"shop": h2, "menge": 1, "ort": "kuehlschrank", "grund": "Geplatzt"})
+s2, j2 = adm.req("POST", f"/api/produkte/{cola}/bruch", {"shop": h2, "menge": 2, "ort": "lager", "grund": "Beschädigt", "notiz": "Karton nass"})
+nach = db.execute("SELECT menge, lager FROM bestand WHERE produkt_id=? AND shop_id=?", (cola, h2)).fetchone()
+ok(s == 200 and s2 == 200 and tuple(nach) == (vor[0] - 1, vor[1] - 2), f"Bruch Kühlschrank 1 + Lager 2: {tuple(vor)} → {tuple(nach)}")
+s, j = adm.req("POST", f"/api/produkte/{cola}/bruch", {"shop": h2, "menge": nach[0] + 1, "ort": "kuehlschrank"})
+ok(s == 409, f"Mehr Bruch als vorhanden wird abgelehnt ({s})")
+lb = db.execute("SELECT art, menge, notiz, ort FROM lagerbuch WHERE shop_id=? ORDER BY id DESC LIMIT 1", (h2,)).fetchone()
+ok(tuple(lb) == ("Bruch", -2, "Beschädigt – Karton nass", "lager"), f"Lagerbuch-Eintrag {tuple(lb)}")
+kz3 = adm.req("GET", f"/api/kennzahlen?von=0&shop={h2}")[1]
+ok(kz3["bruch"]["stueck"] == 3 and abs(kz3["bruch"]["wert"] - 3 * 0.60) < 0.001 and kz3["schwund"]["wert"] == kz2["schwund"]["wert"],
+   f"Kennzahlen: Bruch {kz3['bruch']} getrennt vom Schwund")
+ab = adm.req("GET", f"/api/abschluss?von=0&bis={int(time.time()*1000)+1000}&shop={h2}")[1]
+zs = [x for x in ab["lager"]["jeShop"] if x["shop"] == h2][0]
+ok(zs["bruch"] == 3, f"Monatsabschluss zeigt Bruch ({zs['bruch']})")
 
 # Zurücksetzen: eigenes Guthaben?
 adm.req("POST", f"/api/konten/{sab}/buchen", {"art": "auf", "betrag": "1"})

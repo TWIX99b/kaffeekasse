@@ -187,11 +187,11 @@ Alle Listen funktionieren gleich: oben **Suche**, **Sortierung** und **+ Neu**, 
 **Verkäufe** – alle Einkäufe im Zeitraum. Einzelne Posten oder ganze Einkäufe **stornieren**: Das Geld geht zurück aufs Konto, die Ware zurück in den Kühlschrank des Shops. Anzahl und Summe rechnet der Server über alle Einkäufe im Zeitraum; angezeigt werden die neuesten 2000.
 
 **Sortiment** – der Katalog mit dem Bestand je Shop, getrennt nach **❄ Kühlschrank** (daraus wird verkauft) und **▦ Lager** (Vorrat im Lagerraum).
-- **Ablauf:** neue Ware → **Wareneingang** (meist ins Lager, mit Einkaufspreis je Stück) → **Auffüllen** (Lager → Kühlschrank) → Verkauf und Storno laufen über den Kühlschrank. Wird Platz gebraucht: ☰ → **Ins Lager zurücklegen** (Kühlschrank → Lager).
+- **Ablauf:** neue Ware → **Wareneingang** (meist ins Lager, mit Einkaufspreis je Stück) → **Auffüllen** (Lager → Kühlschrank) → Verkauf und Storno laufen über den Kühlschrank. Wird Platz gebraucht: ☰ → **Ins Lager zurücklegen** (Kühlschrank → Lager). Kaputte Ware (z. B. geplatzte Dosen): ☰ → **Kaputt / Bruch ausbuchen** – mit Grund, steht als „Bruch“ getrennt vom Inventur-Schwund in Lagerbuch, Kennzahlen und Monatsabschluss.
 - **Inventur** getrennt für Kühlschrank und Lager; Abweichungen werden als Schwund bzw. Mehrbestand gebucht.
 - **Bestellvorschlag:** rechnet aus dem Verbrauch der letzten 28 Tage hoch, was für die nächsten 7/14/21/28 Tage fehlt – plus die Nachfüll-Grenze als Puffer, abzüglich Kühlschrank und Lager. Je Shop und gesamt, mit geschätzten Kosten; drucken oder als CSV.
 - **Eigene Reihenfolge je Shop** (ziehen oder mit ↑/↓), so wie die Produkte im Kühlschrank stehen.
-- Wareneingang, Auffüllen, Zurücklegen und Inventur stehen im **Lagerbuch** (☰ → Lagerbewegungen); Verkäufe und Stornos stehen unter **Verkäufe**.
+- Wareneingang, Auffüllen, Zurücklegen, Bruch und Inventur stehen im **Lagerbuch** (☰ → Lagerbewegungen); Verkäufe und Stornos stehen unter **Verkäufe**.
 - Als Bild dient eine gezeichnete Dose oder ein Riegel; ein eigenes Foto ersetzt die Zeichnung (PNG/WebP mit Transparenz bleiben transparent).
 
 **Mitglieder** – alle Konten mit Nachname, Vorname, Personalnummer, interner Rufnummer und Guthaben. Hauptaktion **Aufladen**, im ☰-Menü: Abbuchen, Kontoverlauf, Konto bearbeiten (inklusive PIN/Passwort zurücksetzen), Rolle ändern, zuständige Shops, Stilllegen, Löschen.

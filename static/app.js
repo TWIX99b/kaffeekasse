@@ -826,7 +826,8 @@ function renderKpis(){
   $("#kpis").innerHTML = [
     ["Umsatz", EUR(k.umsatz), `${k.verkaeufe} Einkäufe · ${k.stueck} Artikel`],
     ["Rohertrag", EUR(k.rohertrag), marge !== null ? `Marge ${marge} %` + (k.ohneEk ? ` · ${EUR(k.ohneEk)} Umsatz ohne Einkaufspreis` : "") : "Einkaufspreise fehlen noch"],
-    ["Schwund (Inventur)", EUR(k.schwund.wert), `${k.schwund.stueck} Stück fehlten` + (k.mehrbestand.stueck ? ` · ${k.mehrbestand.stueck} mehr gezählt` : "")],
+    ["Schwund & Bruch", EUR(k.schwund.wert + k.bruch.wert), `${k.schwund.stueck} Stück fehlten bei der Inventur · ${k.bruch.stueck} kaputt`
+      + (k.mehrbestand.stueck ? ` · ${k.mehrbestand.stueck} mehr gezählt` : "")],
     ["Offene Beträge", EUR(k.schulden), `alle Shops · ${k.konten} Konten`]
   ].map(([l,v,s]) => `<div class="kpi"><div class="kpi-label">${l}</div><div class="kpi-val">${v}</div><div class="kpi-sub small muted">${esc(s)}</div></div>`).join("");
   $("#kpis2").innerHTML = [
@@ -1017,6 +1018,7 @@ function renderProdTable(){
       e.push(["↑", "Kühlschrank auffüllen (aus dem Lager)", () => auffuellenDialog(p, einShop)]);
       e.push(["↓", "Ins Lager zurücklegen (aus dem Kühlschrank)", () => zuruecklagernDialog(p, einShop)]);
       e.push(["+", "Wareneingang buchen", () => eingangDialog(p, einShop)]);
+      e.push(["✕", "Kaputt / Bruch ausbuchen", () => bruchDialog(p, einShop, sOrt === "lager" ? "lager" : "kuehlschrank")]);
     }
     e.push(["✎", "Bearbeiten (Name, Preise, Bild, Shops)", () => prodDialog(p)]);
     if (einShop) e.push(gefuehrtIn(p, einShop)
@@ -1219,6 +1221,55 @@ function auffuellenDialog(p, sid){
   };
 }
 
+/* Kaputte Ware ausbuchen (geplatzt, beschädigt, abgelaufen) – eigener Eintrag „Bruch“ im Lagerbuch */
+const BRUCH_GRUENDE = ["Geplatzt", "Beschädigt", "Abgelaufen", "Sonstiges"];
+function bruchDialog(p, sid, ort){
+  sid = sid || (vShop !== "alle" ? vShop : null);
+  let grund = "Geplatzt";
+  openModal(`<h2>Kaputt / Bruch ausbuchen</h2>
+    <p class="muted" style="margin:6px 0 14px">${esc(p.name)} – z. B. im Kühlschrank geplatzte Dosen. Steht im Lagerbuch als „Bruch“, getrennt vom Inventur-Schwund.</p>
+    <div class="stack">
+      ${shopFeld("brShop", sid, s => gefuehrtIn(p, s))}
+      <div><span class="label">Wo?</span>
+        <div class="seg" id="brOrt" role="group" aria-label="Ort"><button type="button" data-o="kuehlschrank">❄ Kühlschrank <span class="num" data-n="kuehlschrank"></span></button><button type="button" data-o="lager">▦ Lager <span class="num" data-n="lager"></span></button></div></div>
+      <div><label class="label" for="brMenge">Wie viele sind kaputt?</label><input id="brMenge" class="field num" type="number" min="1" step="1" inputmode="numeric" value="1"></div>
+      <div class="row" id="brSchnell">${[1,2,3,6].map(n => `<button type="button" class="btn btn-sm" data-n="${n}">${n}</button>`).join("")}</div>
+      <div><span class="label">Grund</span><div class="cats" id="brGrund" style="margin:0">${BRUCH_GRUENDE.map(g => `<button type="button" class="cat" data-g="${g}">${g}</button>`).join("")}</div></div>
+      <div><label class="label" for="brNotiz">Notiz (optional)</label><input id="brNotiz" class="field" maxlength="120" placeholder="z. B. beim Einräumen heruntergefallen"></div>
+      <p class="small" id="brInfo" style="margin:0"></p>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="brAb">Abbrechen</button>
+      <button class="btn btn-danger" id="brOk">Ausbuchen</button></div>`);
+  const shopWahl = () => +($("#brShop") || {}).value || sid;
+  const info = () => {
+    const s = shopWahl(), da = {kuehlschrank:Math.max(bestandIn(p, s) || 0, 0), lager:Math.max(lagerIn(p, s) || 0, 0)};
+    $$("#brOrt [data-n]").forEach(el => el.textContent = `(${da[el.dataset.n]})`);
+    $$("#brOrt [data-o]").forEach(b => b.classList.toggle("active", b.dataset.o === ort));
+    $$("#brGrund [data-g]").forEach(b => b.classList.toggle("active", b.dataset.g === grund));
+    const m = parseInt($("#brMenge").value) || 0, vorhanden = da[ort];
+    const wert = p.ek != null ? ` · Warenwert ${EUR(m * p.ek)}` : "";
+    $("#brInfo").innerHTML = !vorhanden ? `<span style="color:var(--orange-text)">${ort === "lager" ? "Im Lager" : "Im Kühlschrank"} ist laut Bestand nichts davon.</span>`
+      : m > vorhanden ? `<span style="color:var(--red-text)">Laut Bestand sind nur ${vorhanden} Stück da – stimmt das nicht, bitte zuerst eine Inventur machen.</span>`
+      : m > 0 ? `<span class="muted">Danach ${ort === "lager" ? "im Lager" : "im Kühlschrank"}: ${vorhanden - m} Stück${wert}</span>` : "";
+    $("#brOk").disabled = !(m > 0) || m > vorhanden;
+  };
+  $$("#brOrt [data-o]").forEach(b => b.onclick = () => { ort = b.dataset.o; info(); });
+  $$("#brGrund [data-g]").forEach(b => b.onclick = () => { grund = b.dataset.g; info(); });
+  $$("#brSchnell [data-n]").forEach(b => b.onclick = () => { $("#brMenge").value = b.dataset.n; info(); });
+  $("#brMenge").addEventListener("input", info);
+  if ($("#brShop")) $("#brShop").addEventListener("change", info);
+  info();
+  $("#brAb").onclick = closeModal;
+  $("#brOk").onclick = async () => {
+    const menge = parseInt($("#brMenge").value);
+    busy($("#brOk"), true);
+    const r = await tu("POST", `/api/produkte/${p.id}/bruch`, {shop:shopWahl(), menge, ort, grund, notiz:$("#brNotiz").value.trim()});
+    busy($("#brOk"), false);
+    if (r){ closeModal(); aktualisieren(); }
+  };
+}
+
 /* Platz im Kühlschrank schaffen: zurück ins Lager derselben Halle */
 function zuruecklagernDialog(p, sid){
   sid = sid || (vShop !== "alle" ? vShop : null);
@@ -1329,7 +1380,7 @@ async function lagerDialog(p){
   if (!zeilen) return;
   const stand = ids.filter(sid => gefuehrtIn(p, sid)).map(sid =>
     `${ids.length > 1 ? esc(shopName(sid)) + ": " : ""}❄ Kühlschrank <b class="num">${bestandIn(p, sid)}</b> · ▦ Lager <b class="num">${lagerIn(p, sid)}</b>`).join("<br>");
-  openModal(`<h2>Lagerbewegungen</h2><p class="muted" style="margin:6px 0 10px">${esc(p.name)} · Wareneingänge, Auffüllen und Inventur. Verkäufe stehen unter „Verkäufe“.</p>
+  openModal(`<h2>Lagerbewegungen</h2><p class="muted" style="margin:6px 0 10px">${esc(p.name)} · Wareneingänge, Auffüllen, Bruch und Inventur. Verkäufe stehen unter „Verkäufe“.</p>
     ${stand ? `<p class="small" style="margin:0 0 12px">${stand}</p>` : ""}
     ${zeilen.length ? `<table>${zeilen.map(z => `<tr><td class="small muted num" style="white-space:nowrap">${dt(z.zeit)}</td>
       <td class="small">${esc(z.art)} · ${esc(ORT_TEXT[z.ort] || z.ort)}${ids.length > 1 ? " · " + esc(shopName(z.shop_id)) : ""}<br><span class="muted">${esc(z.von)}${z.notiz && !UMLAGERUNG.includes(z.art) ? " · " + esc(z.notiz) : ""}${z.ek != null && z.art === "Eingang" ? " · EK " + EUR(z.ek) : ""}</span></td>
@@ -2637,7 +2688,7 @@ function renderExport(){
     ["Verkäufe", `Jeder verkaufte Artikel mit Mitglied, Preis, Einkaufspreis und Rohertrag · ${shopTxt} · ${zrText()}`, `/api/export/verkaeufe.csv?${zr}${sp}`],
     ["Kassenbuch (Bargeld)", `Einnahmen, Ausgaben, Kassenprüfungen mit laufendem Kassenstand · ${zrText()}`, `/api/export/kasse.csv?${zr}`],
     ["Kontobuchungen der Mitglieder", `Aufladungen, Auszahlungen, Korrekturen, Stornos · alle Shops · ${zrText()}`, `/api/export/kassenbuch.csv?${zr}`],
-    ["Lagerbuch", `Wareneingänge, Auffüllen und Inventur-Korrekturen · ${shopTxt} · ${zrText()}`, `/api/export/lagerbuch.csv?${zr}${sp}`],
+    ["Lagerbuch", `Wareneingänge, Auffüllen, Bruch und Inventur-Korrekturen · ${shopTxt} · ${zrText()}`, `/api/export/lagerbuch.csv?${zr}${sp}`],
     ["Bestand", `Aktueller Bestand (Kühlschrank und Lager) mit Warenwert · ${shopTxt}`, `/api/export/bestand.csv?${sp.slice(1)}`],
     ["Kontostände", "Alle Mitglieder mit Guthaben und dienstlicher Erreichbarkeit · Stand jetzt", "/api/export/kontostaende.csv"],
     ["Protokoll", `Alle Änderungen mit Name und Uhrzeit · ${zrText()}`, `/api/export/protokoll.csv?${zr}`]
@@ -3054,10 +3105,12 @@ async function abschlussZeigen(v, b, titel){
 
     <h3>3. Lager</h3>
     <table class="pp-tab"><thead><tr><th>Shop</th><th class="t-right">Wareneingang</th><th class="t-right">Wert</th>
-      <th class="t-right">Schwund</th><th class="t-right">Wert</th><th class="t-right">Mehrbestand</th><th class="t-right">Wert</th></tr></thead>
+      <th class="t-right">Schwund</th><th class="t-right">Wert</th><th class="t-right">Bruch</th><th class="t-right">Wert</th>
+      <th class="t-right">Mehrbestand</th><th class="t-right">Wert</th></tr></thead>
       ${d.lager.jeShop.map(x => `<tr><td>${esc(x.shopName)}</td><td class="t-right num">${x.eingang}</td><td class="t-right num">${EUR(x.eingangWert)}</td>
-        <td class="t-right num">${x.schwund}</td><td class="t-right num">${EUR(x.schwundWert)}</td><td class="t-right num">${x.mehr}</td>
-        <td class="t-right num">${EUR(x.mehrWert)}</td></tr>`).join("") || `<tr><td colspan="7" class="pp-klein">keine Wareneingänge oder Inventuren</td></tr>`}
+        <td class="t-right num">${x.schwund}</td><td class="t-right num">${EUR(x.schwundWert)}</td>
+        <td class="t-right num">${x.bruch}</td><td class="t-right num">${EUR(x.bruchWert)}</td><td class="t-right num">${x.mehr}</td>
+        <td class="t-right num">${EUR(x.mehrWert)}</td></tr>`).join("") || `<tr><td colspan="9" class="pp-klein">keine Wareneingänge, Bruch oder Inventuren</td></tr>`}
     </table>
     <p class="pp-klein">Warenwert (Kühlschrank + Lager, zum Einkaufspreis) heute: ${EUR(d.lager.warenwertJetzt)}.</p>
 
